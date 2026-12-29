@@ -2,4 +2,9 @@
   <!-- All inbound/outbound HostRuleset APIs (Client.OnRuleset / IClientChannel) are part of
        LocalExile's Gateway references supplied by mods/Directory.Build.props.
        This server half deliberately has no LECE ServerBridge or Client SDK runtime package dependency. -->
+  <ItemGroup>
+    <!-- The wire contract is shared with the native client assembly. Link it into the
+         server build explicitly because it lives one directory above Server/. -->
+    <Compile Include="..\DivCardTraderMessages.cs" Link="Shared\DivCardTraderMessages.cs" />
+  </ItemGroup>
 </Project>
