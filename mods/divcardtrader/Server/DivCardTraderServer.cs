@@ -19,11 +19,11 @@ public sealed class DivCardTraderServer : IMod, IDisposable
     private const string LillyNpcId = "Metadata/NPC/Epilogue/LillyHideout";
     private const byte DivinationInventoryRow = InstanceDivination.InventoryRow;
     // Faster follow-up scans without returning to a full stash scan every AreaTick frame.
-    private const long CardScanIntervalMs = 750;
+    private const long CardScanIntervalMs = 1;
     // Inventory updates arrive asynchronously after TakeFromStash. Six checks with
     // five 10 ms delays cap the scheduled confirmation window at 50 ms.
     private const int StashPickupPollAttempts = 6;
-    private const int StashPickupPollIntervalMs = 10;
+    private const int StashPickupPollIntervalMs = 1;
 
     private sealed record SyntheticDialogue(
         Player Player,
@@ -75,7 +75,7 @@ public sealed class DivCardTraderServer : IMod, IDisposable
             return Task.CompletedTask;
         });
 
-        mod.Log($"DivCardTrader 0.2.77 loaded: reward fallback targets personal stash tabs containing keyword '{(_fallbackStashTabKeyword.Length == 0 ? "(not configured)" : _fallbackStashTabKeyword)}'.");
+        mod.Log($"DivCardTrader 0.2.81 loaded: reward fallback targets personal stash tabs containing keyword '{(_fallbackStashTabKeyword.Length == 0 ? "(not configured)" : _fallbackStashTabKeyword)}'.");
     }
 
     private async Task<bool> HandleNativeMessageAsync(IClientChannel channel, string messageType, string payloadJson)
