@@ -1,0 +1,39 @@
+name: Build and release DivCardTrader
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate manifest and settings
+        shell: pwsh
+        run: |
+          $manifest = Get-Content mod.json -Raw | ConvertFrom-Json
+          $settings = Get-Content settings.json -Raw | ConvertFrom-Json
+          if ($manifest.id -ne 'divcardtrader') { throw 'Unexpected mod id.' }
+          if ($manifest.version -ne '0.2.72') { throw 'Unexpected mod version.' }
+          if (-not $settings.settings.fallbackStashTabKeyword) { throw 'Missing fallback keyword setting.' }
+      - name: Validate project XML
+        shell: pwsh
+        run: |
+          [xml](Get-Content Server/DivCardTrader.csproj -Raw) | Out-Null
+          [xml](Get-Content Client/DivCardTrader.Client.csproj -Raw) | Out-Null
+      - name: Source package
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir -p artifacts
+          zip -r artifacts/DivCardTrader-0.2.72-source.zip . -x '.git/*' '.github/*' '**/bin/*' '**/obj/*' 'artifacts/*'
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/DivCardTrader-0.2.72-source.zip
+          generate_release_notes: true
