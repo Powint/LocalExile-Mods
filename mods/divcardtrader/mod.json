@@ -3,7 +3,7 @@
   "name": "DivCardTrader",
   "description": "Lilly Divination Card Trade automation with Currency/Affinity routing and Waypoint-configured keyword-matched fallback stash tabs.",
   "author": "Powint",
-  "version": "0.2.78",
+  "version": "0.2.79",
   "compatibleClientVersions": [
     "0.10.0-beta"
   ],
