@@ -1,0 +1,31 @@
+{
+  "id": "divcardtrader",
+  "name": "DivCardTrader",
+  "description": "Lilly Divination Card Trade automation with Currency/Affinity routing and Waypoint-configured keyword-matched fallback stash tabs.",
+  "author": "Powint",
+  "version": "0.2.72",
+  "compatibleClientVersions": ["0.10.0-beta"],
+  "kind": "feature",
+  "depends": ["Game"],
+  "enabled": true,
+  "nativeClient": {
+    "required": true,
+    "sdkVersionRange": ">=1.9.0 <2.0.0",
+    "supportedBuilds": ["3.29.3d", "3.29.3c"],
+    "assembly": "divcardtrader.Client.dll",
+    "payloadDir": "payload",
+    "overlays": [],
+    "replaces": [],
+    "rawAccess": false,
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": [],
+    "serverHalf": {
+      "id": "divcardtrader",
+      "minVersion": "0.2.39",
+      "supportsGracefulFallback": true,
+      "channelName": "divcardtrader"
+    }
+  }
+}
