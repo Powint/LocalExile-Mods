@@ -80,7 +80,7 @@ public sealed class DivCardTraderClientMod : IClientMod
             context.Logger.Info($"DivCardTrader: trade state ({status.State}).");
             MarkDirty();
         }), "TradeControlStatus"));
-        context.Logger.Info("DivCardTrader 0.2.82 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
+        context.Logger.Info("DivCardTrader 0.2.83 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
     }
 
     public void Unload()
@@ -157,26 +157,115 @@ public sealed class DivCardTraderClientMod : IClientMod
     }
 
     private const float PanelW = 600f;
-    private const float PanelH = 500f;
 
     private string BuildPanelShell()
     {
-        var sb = new StringBuilder(8192);
-        sb.Append("// DivCardTrader 0.2.82 panel\r\n<DEFINITIONS>\r\nbegin Frame\r\n");
-        sb.Append("\tid = dct30_panel_p__SEQ__;\r\n\tsize = 600, 500;\r\n\tlocation = 0, 0;\r\n");
-        sb.Append("\tvisible = true;\r\n\tmouse_enabled = true;\r\n\tpropagate_properties = false;\r\n");
-        sb.Append("\tbackground_colour = argb( 248, 12, 13, 18 );\r\n\tpixel_border_colour = rgb( 152, 114, 68 );\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_title_row;\r\n\t\tlocation = 16, 12;\r\n\t\tsize = 568, 54;\r\n");
-        sb.Append("\t\tbegin Label\r\n\t\t\tid = dct_title_label;\r\n\t\t\tsize = 568, 54;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\tfont = Fonts.LargeSC;\r\n\t\t\tforeground_colour = rgb( 236, 202, 142 );\r\n\t\t\toutline_colour = rgb( 0, 0, 0 );\r\n\t\t\ttext = "Divination Card Trader";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_status_row;\r\n\t\tlocation = 20, 78;\r\n\t\tsize = 560, 34;\r\n");
-        sb.Append("\t\tbegin Label\r\n\t\t\tid = dct_status_label;\r\n\t\t\tsize = 560, 34;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\tfont = Fonts.Normal;\r\n\t\t\tforeground_colour = rgb( 196, 212, 224 );\r\n\t\t\toutline_colour = rgb( 0, 0, 0 );\r\n\t\t\ttext = "";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_lilly_row;\r\n\t\tlocation = 20, 132;\r\n\t\tsize = 560, 48;\r\n\t\tbegin Button\r\n\t\t\tid = dct_card_trade_button;\r\n\t\t\tlocation = 130, 0;\r\n\t\t\tsize = 300, 42;\r\n\t\t\ttext = "CARD TRADE";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_preview_row;\r\n\t\tlocation = 24, 202;\r\n\t\tsize = 552, 64;\r\n");
-        sb.Append("\t\tbegin Label\r\n\t\t\tid = dct_preview_label;\r\n\t\t\tsize = 552, 58;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\tfont = Fonts.Normal;\r\n\t\t\tforeground_colour = rgb( 212, 198, 168 );\r\n\t\t\toutline_colour = rgb( 0, 0, 0 );\r\n\t\t\ttext = "Rewards: Currency, affinity and fallback stash tabs.";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_fallback_row;\r\n\t\tlocation = 24, 270;\r\n\t\tsize = 552, 38;\r\n\t\tbegin Label\r\n\t\t\tid = dct_fallback_label;\r\n\t\t\tsize = 552, 34;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\ttext = "Fallback stash keyword: Waypoint > Mods > DivCardTrader";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_trade_row;\r\n\t\tlocation = 24, 366;\r\n\t\tsize = 552, 48;\r\n\t\tbegin Button\r\n\t\t\tid = dct_start_button;\r\n\t\t\tlocation = 10, 0;\r\n\t\t\tsize = 250, 40;\r\n\t\t\ttext = "START TRADE";\r\n\t\tend\r\n\t\tbegin Button\r\n\t\t\tid = dct_stop_button;\r\n\t\t\tlocation = 292, 0;\r\n\t\t\tsize = 250, 40;\r\n\t\t\ttext = "STOP TRADE";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_close_row;\r\n\t\tlocation = 24, 438;\r\n\t\tsize = 552, 42;\r\n\t\tbegin Button\r\n\t\t\tid = dct_close_button;\r\n\t\t\tlocation = 216, 0;\r\n\t\t\tsize = 120, 36;\r\n\t\t\ttext = "Close";\r\n\t\tend\r\n\tend\r\nend\r\n");
-        return sb.ToString();
+        return """
+            // DivCardTrader 0.2.83 panel
+            <DEFINITIONS>
+            begin Frame
+                id = dct30_panel_p__SEQ__;
+                size = 600, 500;
+                location = 0, 0;
+                visible = true;
+                mouse_enabled = true;
+                propagate_properties = false;
+                background_colour = argb( 248, 12, 13, 18 );
+                pixel_border_colour = rgb( 152, 114, 68 );
+                begin Frame
+                    id = dct30_title_row;
+                    location = 16, 12;
+                    size = 568, 54;
+                    begin Label
+                        id = dct_title_label;
+                        size = 568, 54;
+                        text_align = MiddleCentre;
+                        font = Fonts.LargeSC;
+                        foreground_colour = rgb( 236, 202, 142 );
+                        outline_colour = rgb( 0, 0, 0 );
+                        text = "Divination Card Trader";
+                    end
+                end
+                begin Frame
+                    id = dct30_status_row;
+                    location = 20, 78;
+                    size = 560, 34;
+                    begin Label
+                        id = dct_status_label;
+                        size = 560, 34;
+                        text_align = MiddleCentre;
+                        font = Fonts.Normal;
+                        foreground_colour = rgb( 196, 212, 224 );
+                        outline_colour = rgb( 0, 0, 0 );
+                        text = "";
+                    end
+                end
+                begin Frame
+                    id = dct30_lilly_row;
+                    location = 20, 132;
+                    size = 560, 48;
+                    begin Button
+                        id = dct_card_trade_button;
+                        location = 130, 0;
+                        size = 300, 42;
+                        text = "CARD TRADE";
+                    end
+                end
+                begin Frame
+                    id = dct30_preview_row;
+                    location = 24, 202;
+                    size = 552, 64;
+                    begin Label
+                        id = dct_preview_label;
+                        size = 552, 58;
+                        text_align = MiddleCentre;
+                        font = Fonts.Normal;
+                        foreground_colour = rgb( 212, 198, 168 );
+                        outline_colour = rgb( 0, 0, 0 );
+                        text = "Rewards: Currency, affinity and fallback stash tabs.";
+                    end
+                end
+                begin Frame
+                    id = dct30_fallback_row;
+                    location = 24, 270;
+                    size = 552, 38;
+                    begin Label
+                        id = dct_fallback_label;
+                        size = 552, 34;
+                        text_align = MiddleCentre;
+                        text = "Fallback stash keyword: Waypoint > Mods > DivCardTrader";
+                    end
+                end
+                begin Frame
+                    id = dct30_trade_row;
+                    location = 24, 366;
+                    size = 552, 48;
+                    begin Button
+                        id = dct_start_button;
+                        location = 10, 0;
+                        size = 250, 40;
+                        text = "START TRADE";
+                    end
+                    begin Button
+                        id = dct_stop_button;
+                        location = 292, 0;
+                        size = 250, 40;
+                        text = "STOP TRADE";
+                    end
+                end
+                begin Frame
+                    id = dct30_close_row;
+                    location = 24, 438;
+                    size = 552, 42;
+                    begin Button
+                        id = dct_close_button;
+                        location = 216, 0;
+                        size = 120, 36;
+                        text = "Close";
+                    end
+                end
+            end
+            """;
     }
 
     private void OnFrame(float dt)
