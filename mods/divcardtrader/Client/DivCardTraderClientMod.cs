@@ -119,7 +119,7 @@ public sealed class DivCardTraderClientMod : IClientMod
                 id = dct_button_p__SEQ__;
                 size = {{w}}, {{h}};
                 location = 0, 0;
-                visible = false;
+                visible = true;
                 mouse_enabled = true;
                 propagate_properties = false;
                 background_colour = argb( 236, 14, 12, 10 );
