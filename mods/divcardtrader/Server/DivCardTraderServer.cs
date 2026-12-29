@@ -115,7 +115,7 @@ public sealed class DivCardTraderServer : IMod, IDisposable
                 await HandleTradeControlAsync(player, session.ConnectionId, request.Start, cancellationToken);
             });
 
-        mod.Log($"DivCardTrader 0.2.72 loaded: reward fallback targets personal stash tabs containing keyword '{(_fallbackStashTabKeyword.Length == 0 ? "(not configured)" : _fallbackStashTabKeyword)}'.");
+        mod.Log($"DivCardTrader 0.2.74 loaded: reward fallback targets personal stash tabs containing keyword '{(_fallbackStashTabKeyword.Length == 0 ? "(not configured)" : _fallbackStashTabKeyword)}'.");
     }
 
     /// <summary>

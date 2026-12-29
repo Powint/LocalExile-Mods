@@ -76,12 +76,14 @@ jobs:
           EOF
 
       - name: Build and package the mod
+        id: package
         shell: pwsh
         env:
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
           $manifestPath = "DivCardTrader/mods/divcardtrader/mod.json"
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          "version=$($manifest.version)" >> $env:GITHUB_OUTPUT
           $tag = $null
           if ($env:GITHUB_REF -like 'refs/tags/*') {
             $tag = $env:GITHUB_REF_NAME
@@ -95,12 +97,43 @@ jobs:
             ./LocalExile-Mods/.github/scripts/build-release.ps1 -Id divcardtrader -LocalExileRoot LocalExile -ClientSdkFeed client-sdk -OutFolder out
           }
 
+      - name: Validate release package contents
+        shell: pwsh
+        run: |
+          $manifest = Get-Content "DivCardTrader/mods/divcardtrader/mod.json" -Raw | ConvertFrom-Json
+          $archivePath = "out/divcardtrader-$($manifest.version).zip"
+          if (-not (Test-Path -LiteralPath $archivePath)) {
+            throw "Release package not found: $archivePath"
+          }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($archivePath)
+          try {
+            $entries = @($archive.Entries | ForEach-Object { $_.FullName })
+            $required = @(
+              "divcardtrader.dll",
+              "divcardtrader.Client.dll",
+              "LocalExile.Client.ServerBridge.dll",
+              "LocalExile.Client.Sdk.dll",
+              "mod.json",
+              "settings.json"
+            )
+            foreach ($entry in $required) {
+              if ($entries -notcontains $entry) {
+                throw "Release package is missing required file '$entry'. Contents: $($entries -join ', ')"
+              }
+            }
+          }
+          finally {
+            $archive.Dispose()
+          }
+
       - name: Upload source-branch test package
         if: success() && !startsWith(github.ref, 'refs/tags/') && inputs.publish_release != true
         uses: actions/upload-artifact@v4
         with:
-          name: DivCardTrader-test-package-0.2.73
-          path: out/divcardtrader-0.2.73.zip
+          name: DivCardTrader-test-package-${{ steps.package.outputs.version }}
+          path: out/divcardtrader-${{ steps.package.outputs.version }}.zip
           if-no-files-found: error
           retention-days: 14
 

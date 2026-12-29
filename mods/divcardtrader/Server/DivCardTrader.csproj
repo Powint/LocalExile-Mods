@@ -2,9 +2,9 @@
   <!-- The official LocalExile-Mods build supplies mods/Directory.Build.props,
        which wires GameServer.Modding, Gateway, Core and the Game module. -->
   <ItemGroup>
-    <!-- Compile against the LECE host APIs without copying their assemblies into the mod package.
-         The runtime resolves them from the shared LECE nativemods-host installation. -->
-    <PackageReference Include="LocalExile.Client.Sdk" Version="1.9.0" ExcludeAssets="runtime" />
-    <PackageReference Include="LocalExile.Client.ServerBridge" Version="1.9.0" ExcludeAssets="runtime" />
+    <!-- Gateway runs separately from the client's nativemods-host. Keep LECE server assemblies
+         as runtime dependencies so build-release.ps1 packages them beside divcardtrader.dll. -->
+    <PackageReference Include="LocalExile.Client.Sdk" Version="1.9.0" />
+    <PackageReference Include="LocalExile.Client.ServerBridge" Version="1.9.0" />
   </ItemGroup>
 </Project>
