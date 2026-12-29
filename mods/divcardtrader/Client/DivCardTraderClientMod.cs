@@ -14,10 +14,8 @@ public sealed class DivCardTraderClientMod : IClientMod
 {
     private const string ButtonUiPath = "Metadata/UI/Mods/DivCardTrader/v030/Button.ui";
     private const string PanelUiPath = "Metadata/UI/Mods/DivCardTrader/v030/Panel.ui";
-    // HUD-child coordinates use a 1600-unit vertical reference space.
-    // Target: the red-marked top-right area of the stash header in the 2048x1152 screenshot.
-    private const float HudScreenWidth = 1600f * (16f / 9f);
-    private const float ButtonLeft = 2000f;
+    // Stash-child coordinates use the stash panel's own centred coordinate space.
+    private const float ButtonRightMargin = 24f;
     private const float ButtonTop = 100f;
     private const float ButtonW = 230f;
     private const float ButtonH = 48f;
@@ -81,7 +79,7 @@ public sealed class DivCardTraderClientMod : IClientMod
             context.Logger.Info($"DivCardTrader: trade state ({status.State}): {status.Message}");
             MarkDirty();
         }), "TradeControlStatus"));
-        context.Logger.Info("DivCardTrader 0.2.78 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
+        context.Logger.Info("DivCardTrader 0.2.79 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
     }
 
     public void Unload()
@@ -163,7 +161,7 @@ public sealed class DivCardTraderClientMod : IClientMod
         // StackLayout-based tree was not needed for this fixed-size panel and made
         // native creation harder to isolate from other HUD overlays.
         var sb = new StringBuilder(8192);
-        sb.Append("// DivCardTrader 0.2.78 panel\r\n<DEFINITIONS>\r\nbegin Frame\r\n");
+        sb.Append("// DivCardTrader 0.2.79 panel\r\n<DEFINITIONS>\r\nbegin Frame\r\n");
         sb.Append("\tid = dct30_panel_p__SEQ__;\r\n\tsize = 820, 660;\r\n\tlocation = 0, 0;\r\n");
         sb.Append("\tvisible = true;\r\n\tmouse_enabled = true;\r\n\tpropagate_properties = false;\r\n");
         sb.Append("\tbackground_colour = argb( 244, 12, 13, 18 );\r\n\tpixel_border_colour = rgb( 152, 114, 68 );\r\n");
@@ -228,9 +226,9 @@ public sealed class DivCardTraderClientMod : IClientMod
         _personalStashOpen = personalStashOpen;
         if (divinationTabActive) _divinationStashOpen = true;
         else if (!_lillyTradeOpen) _divinationStashOpen = false;
-        // The button is attached to HUD, not the stash. This avoids sharing the same
-        // native parent/positioning space as Expanded Currencies' stash button.
-        SyncStashButton(personalStashOpen, hud, hudRect, stashPanel, stashRect, activeTab);
+        // Attach to the visible stash surface so the launcher is drawn above the stash UI,
+        // rather than behind it as a HUD child.
+        SyncStashButton(personalStashOpen, stashPanel, stashRect, activeTab);
 
         if (!personalStashOpen) _showPanel = false;
         if (_panelWindow is { IsOpen: true } && _panelParentHandle != _hudHandle) ClosePanel();
@@ -245,8 +243,6 @@ public sealed class DivCardTraderClientMod : IClientMod
 
     private void SyncStashButton(
         bool visible,
-        IUiControl? hud,
-        UiRect hudRect,
         IUiControl? stashPanel,
         UiRect stashRect,
         StashTabInfo? activeTab)
@@ -258,23 +254,23 @@ public sealed class DivCardTraderClientMod : IClientMod
             return;
         }
 
-        if (_buttonFailed || hud is null || hud.NativeHandle == 0) return;
-        if (_buttonWindow is { IsOpen: true } && _buttonParentHandle != hud.NativeHandle)
+        if (_buttonFailed || stashPanel is null || stashPanel.NativeHandle == 0) return;
+        if (_buttonWindow is { IsOpen: true } && _buttonParentHandle != stashPanel.NativeHandle)
             CloseStashButton();
 
         if (_buttonWindow is not { IsOpen: true })
         {
-            if (hudRect.Width <= 100f || hudRect.Height <= 100f) return;
+            if (stashRect.Width <= 100f || stashRect.Height <= 100f) return;
             try
             {
                 string path = FreshPanel(ButtonUiPath, _buttonTemplate);
                 int seq = _panelSeq;
-                var w = _ctx!.Game.Ui.CreateWindowInto(hud, path, $"divcardtrader_button_p{seq}");
+                var w = _ctx!.Game.Ui.CreateWindowInto(stashPanel, path, $"divcardtrader_button_p{seq}");
                 if (w.NativeHandle == 0)
                 {
                     try { w.Close(); } catch { }
                     CloseStashButton();
-                    MarkButtonFailed("native HUD button handle was zero");
+                    MarkButtonFailed("native stash button handle was zero");
                     return;
                 }
                 _buttonWindow = w;
@@ -283,15 +279,14 @@ public sealed class DivCardTraderClientMod : IClientMod
                 if (_buttonFace is null)
                 {
                     CloseStashButton();
-                    MarkButtonFailed("the HUD button control was missing");
+                    MarkButtonFailed("the stash button control was missing");
                     return;
                 }
                 _buttonFace.Clicked += TogglePanel;
-                _buttonParentHandle = hud.NativeHandle;
+                _buttonParentHandle = stashPanel.NativeHandle;
                 _buttonSetX = _buttonSetY = float.NaN;
                 _ctx.Logger.Info(
-                    $"DivCardTrader: stash button mounted on HUD; hudHandle=0x{_buttonParentHandle:X}; " +
-                    $"hudRect=(x={hudRect.X:0.##},y={hudRect.Y:0.##},w={hudRect.Width:0.##},h={hudRect.Height:0.##}); " +
+                    $"DivCardTrader: stash button mounted on stash panel; stashParent=0x{_buttonParentHandle:X}; " +
                     $"stashHandle=0x{stashPanel?.NativeHandle ?? 0:X}; stashRect=(x={stashRect.X:0.##},y={stashRect.Y:0.##},w={stashRect.Width:0.##},h={stashRect.Height:0.##}); " +
                     $"tab={activeTab?.Type.ToString() ?? "unknown"}.");
             }
@@ -303,13 +298,13 @@ public sealed class DivCardTraderClientMod : IClientMod
             }
         }
 
-        // GamePanel.Hud uses a full 1600-high coordinate space. Its reported Rect.Width
-        // is the 16:10 reference width (2560), so use the actual 16:9 screen width here.
-        float x = ButtonLeft - (HudScreenWidth - ButtonW) / 2f;
-        float y = ButtonTop - (1600f - ButtonH) / 2f;
+        // Position near the stash panel's upper-right corner, using parent-centred coordinates.
+        float targetLeft = Math.Max(12f, stashRect.Width - ButtonW - ButtonRightMargin);
+        float x = targetLeft - (stashRect.Width - ButtonW) / 2f;
+        float y = ButtonTop - (stashRect.Height - ButtonH) / 2f;
         if (!float.IsFinite(x) || !float.IsFinite(y))
         {
-            _ctx?.Logger.Warn($"DivCardTrader: skipped invalid HUD button position x={x}, y={y}.");
+            _ctx?.Logger.Warn($"DivCardTrader: skipped invalid stash button position x={x}, y={y}.");
             return;
         }
 
@@ -324,12 +319,12 @@ public sealed class DivCardTraderClientMod : IClientMod
                 _buttonSetY = y;
                 UiRect actual = _buttonWindow.Rect;
                 _ctx!.Logger.Info(
-                    $"DivCardTrader: HUD stash button positioned at ({actual.X:0.##},{actual.Y:0.##}); " +
+                    $"DivCardTrader: stash button positioned at ({actual.X:0.##},{actual.Y:0.##}); " +
                     $"centerOffset=({x:0.##},{y:0.##}); parent=0x{_buttonParentHandle:X}.");
             }
             catch (Exception ex)
             {
-                _ctx?.Logger.Warn($"DivCardTrader: HUD button positioning failed: {ex.Message}");
+                _ctx?.Logger.Warn($"DivCardTrader: stash button positioning failed: {ex.Message}");
             }
         }
         if (!_buttonWindow!.Visible)
