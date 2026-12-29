@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The official LocalExile-Mods build supplies mods/Directory.Build.props,
        which wires GameServer.Modding, Gateway, Core and the Game module. -->
+  <PropertyGroup>
+    <!-- Ensure LECE PackageReference runtime assemblies are copied beside the Gateway mod. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
   <ItemGroup>
     <!-- Gateway runs separately from the client's nativemods-host. Keep LECE server assemblies
          as runtime dependencies so build-release.ps1 packages them beside divcardtrader.dll. -->
