@@ -7,6 +7,12 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Build and publish the version currently in mods/divcardtrader/mod.json
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -15,12 +21,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout DivCardTrader
+      - name: Checkout Waypoint catalogue
         uses: actions/checkout@v4
         with:
           path: DivCardTrader
 
-      - name: Checkout LocalExile mod build tooling
+      - name: Checkout official LocalExile build tooling
         uses: actions/checkout@v4
         with:
           repository: LocalExile/LocalExile-Mods
@@ -52,11 +58,12 @@ jobs:
           echo 'ead68d6af8c4202f13c9d33bd47f4fcc510fea2774c8118543d386f404a27cf3  client-sdk/LocalExile.Client.Sdk.1.9.0.nupkg' | sha256sum -c
           echo 'a04eeea82b7068d0f6b4cd010ac87d826bc0772f9f8b205815773b2597412c95  client-sdk/LocalExile.Client.ServerBridge.1.9.0.nupkg' | sha256sum -c
 
-      - name: Stage the single-mod repository in the official build tree
+      - name: Stage DivCardTrader in the official build tree
         shell: bash
         run: |
           mkdir -p LocalExile-Mods/mods/divcardtrader
-          rsync -a --exclude='.git/' --exclude='.github/' DivCardTrader/ LocalExile-Mods/mods/divcardtrader/
+          rsync -a --exclude='.git/' --exclude='bin/' --exclude='obj/' \
+            DivCardTrader/mods/divcardtrader/ LocalExile-Mods/mods/divcardtrader/
           cat > LocalExile-Mods/NuGet.Config <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <configuration>
@@ -70,21 +77,48 @@ jobs:
 
       - name: Build and package the mod
         shell: pwsh
+        env:
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
-          $tag = $env:GITHUB_REF_NAME
+          $manifestPath = "DivCardTrader/mods/divcardtrader/mod.json"
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          $tag = $null
           if ($env:GITHUB_REF -like 'refs/tags/*') {
+            $tag = $env:GITHUB_REF_NAME
+          } elseif ($env:PUBLISH_RELEASE -eq 'true') {
+            $tag = "divcardtrader-v$($manifest.version)"
+          }
+
+          if ($tag) {
             ./LocalExile-Mods/.github/scripts/build-release.ps1 -Tag $tag -LocalExileRoot LocalExile -ClientSdkFeed client-sdk -OutFolder out
           } else {
             ./LocalExile-Mods/.github/scripts/build-release.ps1 -Id divcardtrader -LocalExileRoot LocalExile -ClientSdkFeed client-sdk -OutFolder out
           }
 
-      - name: Create draft GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Upload source-branch test package
+        if: success() && !startsWith(github.ref, 'refs/tags/') && inputs.publish_release != true
+        uses: actions/upload-artifact@v4
+        with:
+          name: DivCardTrader-test-package-0.2.73
+          path: out/divcardtrader-0.2.73.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub release for Waypoint
+        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          GITHUB_SHA: ${{ github.sha }}
         run: |
-          version="${TAG##*-v}"
-          gh release create "$TAG" "out/divcardtrader-$version.zip" --repo "$GITHUB_REPOSITORY" --draft \
+          tag="$REF_NAME"
+          if [[ "$REF_TYPE" != "tag" ]]; then
+            version="$(jq -r '.version' DivCardTrader/mods/divcardtrader/mod.json)"
+            tag="divcardtrader-v$version"
+          fi
+          version="${tag##*-v}"
+          gh release create "$tag" "out/divcardtrader-$version.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "DivCardTrader $version" --notes-file "out/divcardtrader-$version.md"

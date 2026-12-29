@@ -1,0 +1,30 @@
+name: Validate Waypoint catalogue
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate catalogue and mod manifest
+        shell: pwsh
+        run: |
+          $catalog = Get-Content mods.json -Raw | ConvertFrom-Json
+          $manifest = Get-Content mods/divcardtrader/mod.json -Raw | ConvertFrom-Json
+          $entry = @($catalog.mods | Where-Object { $_.id -eq 'divcardtrader' })
+          if ($entry.Count -ne 1) { throw 'mods.json must contain exactly one divcardtrader entry.' }
+          if ($entry[0].version -ne $manifest.version) { throw 'mods.json and mod.json versions differ.' }
+          if ($entry[0].path -ne 'mods/divcardtrader') { throw 'Unexpected DivCardTrader catalogue path.' }
+          if ($entry[0].type -ne 'project') { throw 'DivCardTrader must be indexed as a project mod.' }
+          if ($manifest.nativeClient.required -ne $true) { throw 'DivCardTrader requires the native LECE client half.' }
+          if (-not (Test-Path 'mods/divcardtrader/Server/DivCardTrader.csproj')) { throw 'Server project is missing.' }
+          if (-not (Test-Path 'mods/divcardtrader/Client/DivCardTrader.Client.csproj')) { throw 'Client project is missing.' }
+          Write-Host "Waypoint catalogue valid: DivCardTrader $($manifest.version)"
