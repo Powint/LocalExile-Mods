@@ -1,0 +1,3 @@
+<Project>
+  <!-- Keep the client project independent from LocalExile's server-only mods/Directory.Build.props. -->
+</Project>
