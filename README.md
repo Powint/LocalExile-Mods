@@ -34,7 +34,7 @@ Waypoint reads the root `mods.json` index. Each mod lives in its own folder unde
 ```
 mods.json
 mods/
-  divcardtrader/
+  trade/
     mod.json
     README.md
     settings.json
