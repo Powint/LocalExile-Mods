@@ -80,7 +80,7 @@ public sealed class DivCardTraderClientMod : IClientMod
             context.Logger.Info($"DivCardTrader: trade state ({status.State}).");
             MarkDirty();
         }), "TradeControlStatus"));
-        context.Logger.Info("DivCardTrader 0.2.83 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
+        context.Logger.Info("DivCardTrader 0.2.84 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
     }
 
     public void Unload()
@@ -161,38 +161,47 @@ public sealed class DivCardTraderClientMod : IClientMod
     private string BuildPanelShell()
     {
         return """
-            // DivCardTrader 0.2.83 panel
+            // DivCardTrader 0.2.84 panel
             <DEFINITIONS>
             begin Frame
                 id = dct30_panel_p__SEQ__;
-                size = 600, 500;
+                size = 600, 430;
                 location = 0, 0;
                 visible = true;
                 mouse_enabled = true;
                 propagate_properties = false;
-                background_colour = argb( 248, 12, 13, 18 );
-                pixel_border_colour = rgb( 152, 114, 68 );
+                background_colour = argb( 252, 12, 13, 18 );
+                pixel_border_colour = rgb( 176, 132, 76 );
                 begin Frame
                     id = dct30_title_row;
-                    location = 16, 12;
-                    size = 568, 54;
+                    location = 12, 8;
+                    size = 576, 58;
+                    background_colour = argb( 255, 34, 27, 21 );
+                    pixel_border_colour = rgb( 176, 132, 76 );
                     begin Label
                         id = dct_title_label;
-                        size = 568, 54;
+                        location = 8, 0;
+                        size = 520, 54;
                         text_align = MiddleCentre;
                         font = Fonts.LargeSC;
                         foreground_colour = rgb( 236, 202, 142 );
                         outline_colour = rgb( 0, 0, 0 );
                         text = "Divination Card Trader";
                     end
+                    begin Button
+                        id = dct_close_button;
+                        location = 530, 8;
+                        size = 38, 38;
+                        text = "X";
+                    end
                 end
                 begin Frame
                     id = dct30_status_row;
-                    location = 20, 78;
-                    size = 560, 34;
+                    location = 20, 76;
+                    size = 560, 32;
                     begin Label
                         id = dct_status_label;
-                        size = 560, 34;
+                        size = 560, 32;
                         text_align = MiddleCentre;
                         font = Fonts.Normal;
                         foreground_colour = rgb( 196, 212, 224 );
@@ -202,66 +211,46 @@ public sealed class DivCardTraderClientMod : IClientMod
                 end
                 begin Frame
                     id = dct30_lilly_row;
-                    location = 20, 132;
-                    size = 560, 48;
+                    location = 40, 126;
+                    size = 520, 52;
                     begin Button
                         id = dct_card_trade_button;
-                        location = 130, 0;
-                        size = 300, 42;
+                        location = 110, 0;
+                        size = 300, 44;
                         text = "CARD TRADE";
                     end
                 end
                 begin Frame
-                    id = dct30_preview_row;
-                    location = 24, 202;
-                    size = 552, 64;
-                    begin Label
-                        id = dct_preview_label;
-                        size = 552, 58;
-                        text_align = MiddleCentre;
-                        font = Fonts.Normal;
-                        foreground_colour = rgb( 212, 198, 168 );
-                        outline_colour = rgb( 0, 0, 0 );
-                        text = "Rewards: Currency, affinity and fallback stash tabs.";
-                    end
-                end
-                begin Frame
-                    id = dct30_fallback_row;
-                    location = 24, 270;
-                    size = 552, 38;
-                    begin Label
-                        id = dct_fallback_label;
-                        size = 552, 34;
-                        text_align = MiddleCentre;
-                        text = "Fallback stash keyword: Waypoint > Mods > DivCardTrader";
-                    end
-                end
-                begin Frame
                     id = dct30_trade_row;
-                    location = 24, 366;
-                    size = 552, 48;
+                    location = 40, 202;
+                    size = 520, 52;
                     begin Button
                         id = dct_start_button;
-                        location = 10, 0;
-                        size = 250, 40;
+                        location = 110, 0;
+                        size = 300, 44;
                         text = "START TRADE";
                     end
+                end
+                begin Frame
+                    id = dct30_stop_row;
+                    location = 40, 268;
+                    size = 520, 52;
                     begin Button
                         id = dct_stop_button;
-                        location = 292, 0;
-                        size = 250, 40;
+                        location = 110, 0;
+                        size = 300, 44;
                         text = "STOP TRADE";
                     end
                 end
                 begin Frame
-                    id = dct30_close_row;
-                    location = 24, 438;
-                    size = 552, 42;
+                    id = dct30_bottom_close_row;
+                    location = 40, 344;
+                    size = 520, 52;
                     begin Button
-                        id = dct_close_button;
-                        location = 216, 0;
-                        size = 120, 36;
-                        text = "Close";
+                        id = dct_bottom_close_button;
+                        location = 170, 0;
+                        size = 180, 42;
+                        text = "CLOSE";
                     end
                 end
             end
@@ -469,18 +458,12 @@ public sealed class DivCardTraderClientMod : IClientMod
             float panelX;
             if (hasLillyRect)
             {
-                float rightSpace = hudRect.X + hudRect.Width - (lillyRect.X + lillyRect.Width);
-                float leftSpace = lillyRect.X - hudRect.X;
-                float centerX = rightSpace >= PanelW + 20f
-                    ? lillyRect.X + lillyRect.Width + 20f + PanelW / 2f
-                    : leftSpace >= PanelW + 20f
-                        ? lillyRect.X - 20f - PanelW / 2f
-                        : rightSpace >= leftSpace
-                            ? hudRect.X + hudRect.Width - PanelW / 2f
-                            : hudRect.X + PanelW / 2f;
+                float centerX = lillyRect.X + lillyRect.Width + PanelW / 2f + 150f;
+                float maxCenter = hudRect.X + hudRect.Width - PanelW / 2f - 12f;
+                centerX = Math.Min(centerX, maxCenter);
                 panelX = centerX - (hudRect.X + hudRect.Width / 2f);
             }
-            else panelX = 0f;
+            else panelX = 150f;
             w.SetPosition(panelX, 0f);
             _panelWindow = w;
             _panelParentHandle = hud.NativeHandle;
@@ -501,7 +484,8 @@ public sealed class DivCardTraderClientMod : IClientMod
                 cardTrade.Clicked += RequestLillyCardTrade;
             if (w.Find<IButton>("dct_start_button") is { } start) start.Clicked += StartTrade;
             if (w.Find<IButton>("dct_stop_button") is { } stop) stop.Clicked += StopTrade;
-            if (w.Find<IButton>("dct_close_button") is { } close) close.Clicked += ClosePanel;
+            if (w.Find<IButton>("dct_close_button") is { } titleClose) titleClose.Clicked += ClosePanel;
+            if (w.Find<IButton>("dct_bottom_close_button") is { } bottomClose) bottomClose.Clicked += ClosePanel;
             _ctx.Logger.Info($"DivCardTrader: compact panel mounted via HUD (parent=0x{_panelParentHandle:X}).");
         }
         catch (Exception ex)
