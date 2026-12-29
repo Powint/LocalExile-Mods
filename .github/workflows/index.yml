@@ -17,14 +17,14 @@ jobs:
         shell: pwsh
         run: |
           $catalog = Get-Content mods.json -Raw | ConvertFrom-Json
-          $manifest = Get-Content mods/DivCardTrader/mod.json -Raw | ConvertFrom-Json
+          $manifest = Get-Content mods/divcardtrader/mod.json -Raw | ConvertFrom-Json
           $entry = @($catalog.mods | Where-Object { $_.id -eq 'divcardtrader' })
           if ($entry.Count -ne 1) { throw 'mods.json must contain exactly one divcardtrader entry.' }
           if ($entry[0].version -ne $manifest.version) { throw 'mods.json and mod.json versions differ.' }
-          if ($entry[0].path -ne 'mods/DivCardTrader') { throw 'Waypoint mod path must be mods/DivCardTrader.' }
+          if ($entry[0].path -ne 'mods/divcardtrader') { throw 'Waypoint mod path must be mods/divcardtrader.' }
           if ($entry[0].type -ne 'project') { throw 'DivCardTrader must be indexed as a project mod.' }
           if (-not $manifest.compatibleClientVersions -or $manifest.compatibleClientVersions.Count -eq 0) { throw 'At least one compatible LocalExile client version is required.' }
           if ($manifest.nativeClient.required -ne $true) { throw 'DivCardTrader requires the native LECE client half.' }
-          if (-not (Test-Path 'mods/DivCardTrader/Server/DivCardTrader.csproj')) { throw 'Server project is missing.' }
-          if (-not (Test-Path 'mods/DivCardTrader/Client/DivCardTrader.Client.csproj')) { throw 'Client project is missing.' }
+          if (-not (Test-Path 'mods/divcardtrader/Server/DivCardTrader.csproj')) { throw 'Server project is missing.' }
+          if (-not (Test-Path 'mods/divcardtrader/Client/DivCardTrader.Client.csproj')) { throw 'Client project is missing.' }
           Write-Host "Waypoint catalogue valid: DivCardTrader $($manifest.version)"

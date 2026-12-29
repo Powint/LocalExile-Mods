@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: Build and publish the version currently in mods/DivCardTrader/mod.json
+        description: Build and publish the version currently in mods/divcardtrader/mod.json
         required: true
         type: boolean
         default: false
@@ -60,9 +60,9 @@ jobs:
         run: |
           mkdir -p LocalExile-Mods/mods/divcardtrader
           rsync -a --exclude='.git/' --exclude='bin/' --exclude='obj/' \
-            PowintMods/mods/DivCardTrader/ LocalExile-Mods/mods/divcardtrader/
+            PowintMods/mods/divcardtrader/ LocalExile-Mods/mods/divcardtrader/
           # The upstream release script resolves folders by mod ID (mods/<id>).
-          # Repository and Waypoint catalogue retain the requested path mods/DivCardTrader.
+          # Repository and Waypoint catalogue retain the requested path mods/divcardtrader.
           # Merge this repository's catalogue entry into the official build catalogue.
           # The mod ID stays divcardtrader while its repository folder is named DivCardTrader.
           pwsh -NoProfile -Command '$source = Get-Content "PowintMods/mods.json" -Raw | ConvertFrom-Json; $entry = @($source.mods | Where-Object { $_.id -eq "divcardtrader" })[0]; if (-not $entry) { throw "divcardtrader missing from PowintMods/mods.json" }; $catalog = Get-Content "LocalExile-Mods/mods.json" -Raw | ConvertFrom-Json; $catalog.mods = @($catalog.mods | Where-Object { $_.id -ne "divcardtrader" }) + $entry; $catalog | ConvertTo-Json -Depth 100 | Set-Content "LocalExile-Mods/mods.json" -Encoding utf8'
@@ -83,7 +83,7 @@ jobs:
         env:
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
-          $manifestPath = "PowintMods/mods/DivCardTrader/mod.json"
+          $manifestPath = "PowintMods/mods/divcardtrader/mod.json"
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
           "version=$($manifest.version)" >> $env:GITHUB_OUTPUT
           $tag = $null
@@ -102,7 +102,7 @@ jobs:
       - name: Validate release package contents
         shell: pwsh
         run: |
-          $manifest = Get-Content "PowintMods/mods/DivCardTrader/mod.json" -Raw | ConvertFrom-Json
+          $manifest = Get-Content "PowintMods/mods/divcardtrader/mod.json" -Raw | ConvertFrom-Json
           $archivePath = "out/divcardtrader-$($manifest.version).zip"
           if (-not (Test-Path -LiteralPath $archivePath)) {
             throw "Release package not found: $archivePath"
@@ -151,7 +151,7 @@ jobs:
         run: |
           tag="$REF_NAME"
           if [[ "$REF_TYPE" != "tag" ]]; then
-            version="$(jq -r '.version' PowintMods/mods/DivCardTrader/mod.json)"
+            version="$(jq -r '.version' PowintMods/mods/divcardtrader/mod.json)"
             tag="divcardtrader-v$version"
           fi
           version="${tag##*-v}"
