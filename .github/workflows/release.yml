@@ -1,39 +1,90 @@
-name: Build and release DivCardTrader
+name: DivCardTrader build and release
+
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
+    tags: [ 'divcardtrader-v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
-  validate:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Validate manifest and settings
-        shell: pwsh
-        run: |
-          $manifest = Get-Content mod.json -Raw | ConvertFrom-Json
-          $settings = Get-Content settings.json -Raw | ConvertFrom-Json
-          if ($manifest.id -ne 'divcardtrader') { throw 'Unexpected mod id.' }
-          if ($manifest.version -ne '0.2.72') { throw 'Unexpected mod version.' }
-          if (-not $settings.settings.fallbackStashTabKeyword) { throw 'Missing fallback keyword setting.' }
-      - name: Validate project XML
-        shell: pwsh
-        run: |
-          [xml](Get-Content Server/DivCardTrader.csproj -Raw) | Out-Null
-          [xml](Get-Content Client/DivCardTrader.Client.csproj -Raw) | Out-Null
-      - name: Source package
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          mkdir -p artifacts
-          zip -r artifacts/DivCardTrader-0.2.72-source.zip . -x '.git/*' '.github/*' '**/bin/*' '**/obj/*' 'artifacts/*'
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+      - name: Checkout DivCardTrader
+        uses: actions/checkout@v4
         with:
-          files: artifacts/DivCardTrader-0.2.72-source.zip
-          generate_release_notes: true
+          path: DivCardTrader
+
+      - name: Checkout LocalExile mod build tooling
+        uses: actions/checkout@v4
+        with:
+          repository: LocalExile/LocalExile-Mods
+          path: LocalExile-Mods
+
+      - name: Checkout LocalExile
+        uses: actions/checkout@v4
+        with:
+          repository: LocalExile/LocalExile
+          ref: main
+          path: LocalExile
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Download LECE 1.9.0 build packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p client-sdk
+          gh release download 1.9.0 --repo LocalExile/LocalExile-ClientExtender \
+            --pattern 'LocalExile.Client.Sdk.1.9.0.nupkg' --dir client-sdk
+          gh release download 1.9.0 --repo LocalExile/LocalExile-ClientExtender \
+            --pattern 'LocalExile.Client.ServerBridge.1.9.0.nupkg' --dir client-sdk
+          echo 'ead68d6af8c4202f13c9d33bd47f4fcc510fea2774c8118543d386f404a27cf3  client-sdk/LocalExile.Client.Sdk.1.9.0.nupkg' | sha256sum -c
+          echo 'a04eeea82b7068d0f6b4cd010ac87d826bc0772f9f8b205815773b2597412c95  client-sdk/LocalExile.Client.ServerBridge.1.9.0.nupkg' | sha256sum -c
+
+      - name: Stage the single-mod repository in the official build tree
+        shell: bash
+        run: |
+          mkdir -p LocalExile-Mods/mods/divcardtrader
+          rsync -a --exclude='.git/' --exclude='.github/' DivCardTrader/ LocalExile-Mods/mods/divcardtrader/
+          cat > LocalExile-Mods/NuGet.Config <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+              <add key="LECE local feed" value="../client-sdk" />
+            </packageSources>
+          </configuration>
+          EOF
+
+      - name: Build and package the mod
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:GITHUB_REF -like 'refs/tags/*') {
+            ./LocalExile-Mods/.github/scripts/build-release.ps1 -Tag $tag -LocalExileRoot LocalExile -ClientSdkFeed client-sdk -OutFolder out
+          } else {
+            ./LocalExile-Mods/.github/scripts/build-release.ps1 -Id divcardtrader -LocalExileRoot LocalExile -ClientSdkFeed client-sdk -OutFolder out
+          }
+
+      - name: Create draft GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG##*-v}"
+          gh release create "$TAG" "out/divcardtrader-$version.zip" --repo "$GITHUB_REPOSITORY" --draft \
+            --title "DivCardTrader $version" --notes-file "out/divcardtrader-$version.md"
