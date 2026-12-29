@@ -21,12 +21,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Waypoint catalogue
+      - name: Checkout this mod repository
         uses: actions/checkout@v4
         with:
-          path: LocalExile-Mods
+          path: PowintMods
 
-      - name: Checkout official LocalExile build tooling
+      - name: Checkout official LocalExile mod build tooling
         uses: actions/checkout@v4
         with:
           repository: LocalExile/LocalExile-Mods
@@ -55,12 +55,12 @@ jobs:
             --pattern 'LocalExile.Client.Sdk.1.9.0.nupkg' --dir client-sdk
           echo 'ead68d6af8c4202f13c9d33bd47f4fcc510fea2774c8118543d386f404a27cf3  client-sdk/LocalExile.Client.Sdk.1.9.0.nupkg' | sha256sum -c
 
-      - name: Stage LocalExile-Mods in the official build tree
+      - name: Stage DivCardTrader in the official build tree
         shell: bash
         run: |
           mkdir -p LocalExile-Mods/mods/divcardtrader
           rsync -a --exclude='.git/' --exclude='bin/' --exclude='obj/' \
-            LocalExile-Mods/mods/divcardtrader/ LocalExile-Mods/mods/divcardtrader/
+            PowintMods/mods/divcardtrader/ LocalExile-Mods/mods/divcardtrader/
           cat > LocalExile-Mods/NuGet.Config <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <configuration>
@@ -78,7 +78,7 @@ jobs:
         env:
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
-          $manifestPath = "LocalExile-Mods/mods/divcardtrader/mod.json"
+          $manifestPath = "PowintMods/mods/divcardtrader/mod.json"
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
           "version=$($manifest.version)" >> $env:GITHUB_OUTPUT
           $tag = $null
@@ -97,7 +97,7 @@ jobs:
       - name: Validate release package contents
         shell: pwsh
         run: |
-          $manifest = Get-Content "LocalExile-Mods/mods/divcardtrader/mod.json" -Raw | ConvertFrom-Json
+          $manifest = Get-Content "PowintMods/mods/divcardtrader/mod.json" -Raw | ConvertFrom-Json
           $archivePath = "out/divcardtrader-$($manifest.version).zip"
           if (-not (Test-Path -LiteralPath $archivePath)) {
             throw "Release package not found: $archivePath"
@@ -130,7 +130,7 @@ jobs:
         if: success() && !startsWith(github.ref, 'refs/tags/') && inputs.publish_release != true
         uses: actions/upload-artifact@v4
         with:
-          name: LocalExile-Mods-test-package-${{ steps.package.outputs.version }}
+          name: DivCardTrader-test-package-${{ steps.package.outputs.version }}
           path: out/divcardtrader-${{ steps.package.outputs.version }}.zip
           if-no-files-found: error
           retention-days: 14
@@ -146,10 +146,10 @@ jobs:
         run: |
           tag="$REF_NAME"
           if [[ "$REF_TYPE" != "tag" ]]; then
-            version="$(jq -r '.version' LocalExile-Mods/mods/divcardtrader/mod.json)"
+            version="$(jq -r '.version' PowintMods/mods/divcardtrader/mod.json)"
             tag="divcardtrader-v$version"
           fi
           version="${tag##*-v}"
           gh release create "$tag" "out/divcardtrader-$version.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "LocalExile-Mods $version" --notes-file "out/divcardtrader-$version.md"
+            --title "DivCardTrader $version" --notes-file "out/divcardtrader-$version.md"
