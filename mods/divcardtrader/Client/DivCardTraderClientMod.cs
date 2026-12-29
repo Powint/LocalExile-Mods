@@ -81,7 +81,7 @@ public sealed class DivCardTraderClientMod : IClientMod
             context.Logger.Info($"DivCardTrader: trade state ({status.State}): {status.Message}");
             MarkDirty();
         }), "TradeControlStatus"));
-        context.Logger.Info("DivCardTrader 0.2.77 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
+        context.Logger.Info("DivCardTrader 0.2.78 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
     }
 
     public void Unload()
@@ -163,7 +163,7 @@ public sealed class DivCardTraderClientMod : IClientMod
         // StackLayout-based tree was not needed for this fixed-size panel and made
         // native creation harder to isolate from other HUD overlays.
         var sb = new StringBuilder(8192);
-        sb.Append("// DivCardTrader 0.2.77 panel\r\n<DEFINITIONS>\r\nbegin Frame\r\n");
+        sb.Append("// DivCardTrader 0.2.78 panel\r\n<DEFINITIONS>\r\nbegin Frame\r\n");
         sb.Append("\tid = dct30_panel_p__SEQ__;\r\n\tsize = 820, 660;\r\n\tlocation = 0, 0;\r\n");
         sb.Append("\tvisible = true;\r\n\tmouse_enabled = true;\r\n\tpropagate_properties = false;\r\n");
         sb.Append("\tbackground_colour = argb( 244, 12, 13, 18 );\r\n\tpixel_border_colour = rgb( 152, 114, 68 );\r\n");
