@@ -20,7 +20,7 @@ Waypoint reads the root `mods.json` index. Each mod lives in its own folder unde
 
 | Mod | ID | Version | Description |
 |---|---|---:|---|
-| [DivCardTrader](mods/trade/) | `divcardtrader` | `1.0.0` | Automates complete Divination Card stack redemption through Lilly Roth and routes rewards to personal stash tabs. |
+| [DivCardTrader](mods/DivCardTrader/) | `divcardtrader` | `1.0.0` | Automates complete Divination Card stack redemption through Lilly Roth and routes rewards to personal stash tabs. |
 
 ## Requirements
 
@@ -34,7 +34,7 @@ Waypoint reads the root `mods.json` index. Each mod lives in its own folder unde
 ```
 mods.json
 mods/
-  trade/
+  DivCardTrader/
     mod.json
     README.md
     settings.json
@@ -45,11 +45,11 @@ mods/
   workflows/
 ```
 
-See [DivCardTrader documentation](mods/trade/README.md) for features, configuration and usage. Contribution guidance is in [CONTRIBUTING.md](CONTRIBUTING.md).
+See [DivCardTrader documentation](mods/DivCardTrader/README.md) for features, configuration and usage. Contribution guidance is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Releases
 
-Each mod is versioned independently. DivCardTrader release tags use `divcardtrader-vX.Y.Z`, with the tag matching `mods/trade/mod.json`. GitHub Actions builds both the Gateway and native-client halves and validates the package before a release is published.
+Each mod is versioned independently. DivCardTrader release tags use `divcardtrader-vX.Y.Z`, with the tag matching `mods/DivCardTrader/mod.json`. GitHub Actions builds both the Gateway and native-client halves and validates the package before a release is published.
 
 ## Compatibility
 
