@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "renamed": {
+    "fallbackStashTabName": "fallbackStashTabKeyword"
+  },
+  "settings": {
+    "fallbackStashTabKeyword": {
+      "type": "text",
+      "default": "",
+      "minLength": 0,
+      "maxLength": 32,
+      "pattern": "^[A-Za-z0-9_-]*$",
+      "label": "Fallback stash tab keyword",
+      "description": "Enter one word (letters, numbers, hyphens or underscores). Every visible personal stash tab whose name contains this keyword is tried as a fallback, case-insensitively, after Currency and matching affinity tabs. Leave empty to disable fallback routing."
+    }
+  }
+}
