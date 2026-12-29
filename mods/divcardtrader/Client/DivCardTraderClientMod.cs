@@ -80,7 +80,7 @@ public sealed class DivCardTraderClientMod : IClientMod
             context.Logger.Info($"DivCardTrader: trade state ({status.State}).");
             MarkDirty();
         }), "TradeControlStatus"));
-        context.Logger.Info("DivCardTrader 0.2.84 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
+        context.Logger.Info("DivCardTrader 1.0.0 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
     }
 
     public void Unload()
@@ -161,7 +161,7 @@ public sealed class DivCardTraderClientMod : IClientMod
     private string BuildPanelShell()
     {
         return """
-            // DivCardTrader 0.2.84 panel
+            // DivCardTrader 1.0.0 panel
             <DEFINITIONS>
             begin Frame
                 id = dct30_panel_p__SEQ__;
