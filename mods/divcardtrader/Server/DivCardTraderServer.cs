@@ -62,7 +62,7 @@ public sealed class DivCardTraderServer : IMod, IDisposable
 
         _closingSubscription = GameEvents.NpcDialogueClosing.Add(mod.Manifest.Id, OnNpcDialogueClosingAsync);
         _autoDepositSubscription = GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always((player, _) => AutoDepositRewardAsync(player)));
-        _playerLeavingSubscription = GameEvents.PlayerLeaving.Add(id, (player, _) =>
+        _playerLeavingSubscription = GameEvents.PlayerLeaving.Add(mod.Manifest.Id, (player, leaveContext) =>
         {
             string connectionId = Client.For(player).ConnectionId;
             _sessions.TryRemove(connectionId, out _);
