@@ -61,6 +61,9 @@ jobs:
           mkdir -p LocalExile-Mods/mods/trade
           rsync -a --exclude='.git/' --exclude='bin/' --exclude='obj/' \
             PowintMods/mods/trade/ LocalExile-Mods/mods/trade/
+          # Merge this repository's catalogue entry into the official build catalogue.
+          # The mod ID stays divcardtrader while its repository folder is named trade.
+          pwsh -NoProfile -Command '$source = Get-Content "PowintMods/mods.json" -Raw | ConvertFrom-Json; $entry = @($source.mods | Where-Object { $_.id -eq "divcardtrader" })[0]; if (-not $entry) { throw "divcardtrader missing from PowintMods/mods.json" }; $catalog = Get-Content "LocalExile-Mods/mods.json" -Raw | ConvertFrom-Json; $catalog.mods = @($catalog.mods | Where-Object { $_.id -ne "divcardtrader" }) + $entry; $catalog | ConvertTo-Json -Depth 100 | Set-Content "LocalExile-Mods/mods.json" -Encoding utf8'
           cat > LocalExile-Mods/NuGet.Config <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <configuration>
