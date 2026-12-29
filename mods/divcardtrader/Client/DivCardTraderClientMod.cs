@@ -15,7 +15,7 @@ public sealed class DivCardTraderClientMod : IClientMod
     private const string ButtonUiPath = "Metadata/UI/Mods/DivCardTrader/v030/Button.ui";
     private const string PanelUiPath = "Metadata/UI/Mods/DivCardTrader/v030/Panel.ui";
     // Stash-child coordinates use the stash panel's own centred coordinate space.
-    private const float ButtonRightMargin = 24f;
+    private const float ButtonRightMargin = 80f;
     private const float ButtonTop = 100f;
     private const float ButtonW = 230f;
     private const float ButtonH = 48f;
@@ -69,17 +69,18 @@ public sealed class DivCardTraderClientMod : IClientMod
             _lillyTradeOpen = status.IsOpen;
             _lillyRequestCooldown = 0f;
             if (!status.IsOpen) _stashWasOpenForLilly = false;
-            if (_statusLabel is not null) _statusLabel.Text = status.Message;
             context.Logger.Info($"DivCardTrader: server status (open={status.IsOpen}): {status.Message}");
             MarkDirty();
         }), "Status"));
         context.TrackDisposable(context.Net.On<DivCardTraderTradeControlStatus>(status => DispatchOnGameThread(() =>
         {
-            if (_statusLabel is not null) _statusLabel.Text = status.Message;
-            context.Logger.Info($"DivCardTrader: trade state ({status.State}): {status.Message}");
+            if (_statusLabel is not null)
+                _statusLabel.Text = status.State == "Running" ? "Trade started"
+                    : status.State == "Stopped" ? "Trade stopped" : string.Empty;
+            context.Logger.Info($"DivCardTrader: trade state ({status.State}).");
             MarkDirty();
         }), "TradeControlStatus"));
-        context.Logger.Info("DivCardTrader 0.2.81 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
+        context.Logger.Info("DivCardTrader 0.2.82 initialized (native HostRuleset bridge; shared protocol compiled into server and client).");
     }
 
     public void Unload()
@@ -155,26 +156,26 @@ public sealed class DivCardTraderClientMod : IClientMod
         return path;
     }
 
+    private const float PanelW = 600f;
+    private const float PanelH = 500f;
+
     private string BuildPanelShell()
     {
-        // Deliberately use only ordinary Frame/Label/Button controls. The previous
-        // StackLayout-based tree was not needed for this fixed-size panel and made
-        // native creation harder to isolate from other HUD overlays.
         var sb = new StringBuilder(8192);
-        sb.Append("// DivCardTrader 0.2.81 panel\r\n<DEFINITIONS>\r\nbegin Frame\r\n");
-        sb.Append("\tid = dct30_panel_p__SEQ__;\r\n\tsize = 820, 660;\r\n\tlocation = 0, 0;\r\n");
+        sb.Append("// DivCardTrader 0.2.82 panel\r\n<DEFINITIONS>\r\nbegin Frame\r\n");
+        sb.Append("\tid = dct30_panel_p__SEQ__;\r\n\tsize = 600, 500;\r\n\tlocation = 0, 0;\r\n");
         sb.Append("\tvisible = true;\r\n\tmouse_enabled = true;\r\n\tpropagate_properties = false;\r\n");
-        sb.Append("\tbackground_colour = argb( 244, 12, 13, 18 );\r\n\tpixel_border_colour = rgb( 152, 114, 68 );\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_title_row;\r\n\t\tlocation = 20, 14;\r\n\t\tsize = 780, 48;\r\n");
-        sb.Append("\t\tbegin Label\r\n\t\t\tid = dct_title_label;\r\n\t\t\tsize = 780, 48;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\tfont = Fonts.LargeSC;\r\n\t\t\tforeground_colour = rgb( 236, 202, 142 );\r\n\t\t\toutline_colour = rgb( 0, 0, 0 );\r\n\t\t\ttext = \"Divination Card Trader\";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_status_row;\r\n\t\tlocation = 20, 70;\r\n\t\tsize = 780, 44;\r\n");
-        sb.Append("\t\tbegin Label\r\n\t\t\tid = dct_status_label;\r\n\t\t\tsize = 780, 40;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\tfont = Fonts.Normal;\r\n\t\t\tforeground_colour = rgb( 196, 212, 224 );\r\n\t\t\toutline_colour = rgb( 0, 0, 0 );\r\n\t\t\ttext = \"Lilly: open her dialogue and select Trade Divination Cards.\";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_lilly_row;\r\n\t\tlocation = 20, 120;\r\n\t\tsize = 780, 48;\r\n\t\tbegin Button\r\n\t\t\tid = dct_card_trade_button;\r\n\t\t\tlocation = 180, 0;\r\n\t\t\tsize = 420, 42;\r\n\t\t\ttext = \"CARD TRADE\";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_preview_row;\r\n\t\tlocation = 20, 174;\r\n\t\tsize = 780, 72;\r\n");
-        sb.Append("\t\tbegin Label\r\n\t\t\tid = dct_preview_label;\r\n\t\t\tsize = 780, 64;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\tfont = Fonts.Normal;\r\n\t\t\tforeground_colour = rgb( 212, 198, 168 );\r\n\t\t\toutline_colour = rgb( 0, 0, 0 );\r\n\t\t\ttext = \"Reward routing: Currency and matching affinity tabs first; all keyword-matched fallback tabs from Waypoint settings last.\";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_fallback_row;\r\n\t\tlocation = 20, 252;\r\n\t\tsize = 780, 42;\r\n\t\tbegin Label\r\n\t\t\tid = dct_fallback_label;\r\n\t\t\tsize = 780, 38;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\ttext = \"Fallback stash keyword: configure one word in Waypoint > Mods > DivCardTrader; all matching tabs are used.\";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_trade_row;\r\n\t\tlocation = 20, 530;\r\n\t\tsize = 780, 48;\r\n\t\tbegin Button\r\n\t\t\tid = dct_start_button;\r\n\t\t\tlocation = 80, 0;\r\n\t\t\tsize = 270, 38;\r\n\t\t\ttext = \"START TRADE\";\r\n\t\tend\r\n\t\tbegin Button\r\n\t\t\tid = dct_stop_button;\r\n\t\t\tlocation = 430, 0;\r\n\t\t\tsize = 270, 38;\r\n\t\t\ttext = \"STOP TRADE\";\r\n\t\tend\r\n\tend\r\n");
-        sb.Append("\tbegin Frame\r\n\t\tid = dct30_close_row;\r\n\t\tlocation = 20, 590;\r\n\t\tsize = 780, 44;\r\n\t\tbegin Button\r\n\t\t\tid = dct_close_button;\r\n\t\t\tlocation = 325, 0;\r\n\t\t\tsize = 130, 36;\r\n\t\t\ttext = \"Close\";\r\n\t\tend\r\n\tend\r\nend\r\n");
+        sb.Append("\tbackground_colour = argb( 248, 12, 13, 18 );\r\n\tpixel_border_colour = rgb( 152, 114, 68 );\r\n");
+        sb.Append("\tbegin Frame\r\n\t\tid = dct30_title_row;\r\n\t\tlocation = 16, 12;\r\n\t\tsize = 568, 54;\r\n");
+        sb.Append("\t\tbegin Label\r\n\t\t\tid = dct_title_label;\r\n\t\t\tsize = 568, 54;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\tfont = Fonts.LargeSC;\r\n\t\t\tforeground_colour = rgb( 236, 202, 142 );\r\n\t\t\toutline_colour = rgb( 0, 0, 0 );\r\n\t\t\ttext = "Divination Card Trader";\r\n\t\tend\r\n\tend\r\n");
+        sb.Append("\tbegin Frame\r\n\t\tid = dct30_status_row;\r\n\t\tlocation = 20, 78;\r\n\t\tsize = 560, 34;\r\n");
+        sb.Append("\t\tbegin Label\r\n\t\t\tid = dct_status_label;\r\n\t\t\tsize = 560, 34;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\tfont = Fonts.Normal;\r\n\t\t\tforeground_colour = rgb( 196, 212, 224 );\r\n\t\t\toutline_colour = rgb( 0, 0, 0 );\r\n\t\t\ttext = "";\r\n\t\tend\r\n\tend\r\n");
+        sb.Append("\tbegin Frame\r\n\t\tid = dct30_lilly_row;\r\n\t\tlocation = 20, 132;\r\n\t\tsize = 560, 48;\r\n\t\tbegin Button\r\n\t\t\tid = dct_card_trade_button;\r\n\t\t\tlocation = 130, 0;\r\n\t\t\tsize = 300, 42;\r\n\t\t\ttext = "CARD TRADE";\r\n\t\tend\r\n\tend\r\n");
+        sb.Append("\tbegin Frame\r\n\t\tid = dct30_preview_row;\r\n\t\tlocation = 24, 202;\r\n\t\tsize = 552, 64;\r\n");
+        sb.Append("\t\tbegin Label\r\n\t\t\tid = dct_preview_label;\r\n\t\t\tsize = 552, 58;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\tfont = Fonts.Normal;\r\n\t\t\tforeground_colour = rgb( 212, 198, 168 );\r\n\t\t\toutline_colour = rgb( 0, 0, 0 );\r\n\t\t\ttext = "Rewards: Currency, affinity and fallback stash tabs.";\r\n\t\tend\r\n\tend\r\n");
+        sb.Append("\tbegin Frame\r\n\t\tid = dct30_fallback_row;\r\n\t\tlocation = 24, 270;\r\n\t\tsize = 552, 38;\r\n\t\tbegin Label\r\n\t\t\tid = dct_fallback_label;\r\n\t\t\tsize = 552, 34;\r\n\t\t\ttext_align = MiddleCentre;\r\n\t\t\ttext = "Fallback stash keyword: Waypoint > Mods > DivCardTrader";\r\n\t\tend\r\n\tend\r\n");
+        sb.Append("\tbegin Frame\r\n\t\tid = dct30_trade_row;\r\n\t\tlocation = 24, 366;\r\n\t\tsize = 552, 48;\r\n\t\tbegin Button\r\n\t\t\tid = dct_start_button;\r\n\t\t\tlocation = 10, 0;\r\n\t\t\tsize = 250, 40;\r\n\t\t\ttext = "START TRADE";\r\n\t\tend\r\n\t\tbegin Button\r\n\t\t\tid = dct_stop_button;\r\n\t\t\tlocation = 292, 0;\r\n\t\t\tsize = 250, 40;\r\n\t\t\ttext = "STOP TRADE";\r\n\t\tend\r\n\tend\r\n");
+        sb.Append("\tbegin Frame\r\n\t\tid = dct30_close_row;\r\n\t\tlocation = 24, 438;\r\n\t\tsize = 552, 42;\r\n\t\tbegin Button\r\n\t\t\tid = dct_close_button;\r\n\t\t\tlocation = 216, 0;\r\n\t\t\tsize = 120, 36;\r\n\t\t\ttext = "Close";\r\n\t\tend\r\n\tend\r\nend\r\n");
         return sb.ToString();
     }
 
@@ -362,8 +363,36 @@ public sealed class DivCardTraderClientMod : IClientMod
                 MarkPanelFailed("native window handle was zero");
                 return;
             }
-            // Child-window coordinates are parent-centred in LECE; (0,0) centres the 820x660 panel.
-            w.SetPosition(0f, 0f);
+            // Place the compact mod panel beside Lilly's native dialogue, not over it.
+            UiRect hudRect = hud.Rect;
+            UiRect lillyRect = default;
+            bool hasLillyRect = false;
+            try
+            {
+                IUiControl? lilly = _ctx.Game.Screens.GetPanelControl(GamePanel.NpcDialogue);
+                if (lilly is { NativeHandle: not 0, Visible: true })
+                {
+                    lillyRect = lilly.Rect;
+                    hasLillyRect = lillyRect.Width > 100f && lillyRect.Height > 100f;
+                }
+            }
+            catch { }
+            float panelX;
+            if (hasLillyRect)
+            {
+                float rightSpace = hudRect.X + hudRect.Width - (lillyRect.X + lillyRect.Width);
+                float leftSpace = lillyRect.X - hudRect.X;
+                float centerX = rightSpace >= PanelW + 20f
+                    ? lillyRect.X + lillyRect.Width + 20f + PanelW / 2f
+                    : leftSpace >= PanelW + 20f
+                        ? lillyRect.X - 20f - PanelW / 2f
+                        : rightSpace >= leftSpace
+                            ? hudRect.X + hudRect.Width - PanelW / 2f
+                            : hudRect.X + PanelW / 2f;
+                panelX = centerX - (hudRect.X + hudRect.Width / 2f);
+            }
+            else panelX = 0f;
+            w.SetPosition(panelX, 0f);
             _panelWindow = w;
             _panelParentHandle = hud.NativeHandle;
             w.Closed += () =>
@@ -399,17 +428,14 @@ public sealed class DivCardTraderClientMod : IClientMod
         if (_unloading || _ctx is not { } ctx) return;
         if (!_lillyTradeOpen)
         {
-            if (_statusLabel is not null) _statusLabel.Text = "Open Lilly's Card Trade window first. START TRADE redeems complete card stacks automatically.";
             return;
         }
-        if (_statusLabel is not null) _statusLabel.Text = "Starting automatic card redemption and reward routing...";
         ctx.Net.Send(new DivCardTraderTradeControlRequest(true), "TradeControl");
     }
 
     private void StopTrade()
     {
         if (_unloading || _ctx is not { } ctx) return;
-        if (_statusLabel is not null) _statusLabel.Text = "Stopping after the current redemption and reward transfer...";
         ctx.Net.Send(new DivCardTraderTradeControlRequest(false), "TradeControl");
     }
 
@@ -419,7 +445,6 @@ public sealed class DivCardTraderClientMod : IClientMod
         if (_lillyRequestCooldown > 0f || _lillyTradeOpen) return;
         if (!_divinationStashOpen || !_personalStashOpen)
         {
-            if (_statusLabel is not null) _statusLabel.Text = "Please open your personal Divination Stash before using Card Trade.";
             return;
         }
 
@@ -429,7 +454,6 @@ public sealed class DivCardTraderClientMod : IClientMod
         // reaches the client, so the first frame must already preserve the stash context.
         _lillyTradeOpen = true;
         MarkDirty();
-        if (_statusLabel is not null) _statusLabel.Text = "Sending request to LocalExile to open Lilly's Card Trade...";
         ctx.Logger.Info("DivCardTrader: sending native Lilly Card Trade request to Gateway; preserving the open Divination Stash context.");
         try
         {
@@ -440,7 +464,6 @@ public sealed class DivCardTraderClientMod : IClientMod
             _lillyTradeOpen = false;
             _stashWasOpenForLilly = false;
             MarkDirty();
-            if (_statusLabel is not null) _statusLabel.Text = "Could not send Card Trade request: " + ex.Message;
             ctx.Logger.Warn("DivCardTrader: Card Trade request failed: " + ex);
         }
     }
