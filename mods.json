@@ -12,7 +12,7 @@
       ],
       "kind": "feature",
       "type": "project",
-      "path": "mods/trade",
+      "path": "mods/DivCardTrader",
       "depends": [
         "Game"
       ],
