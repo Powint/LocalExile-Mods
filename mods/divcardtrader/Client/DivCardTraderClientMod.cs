@@ -81,7 +81,7 @@ public sealed class DivCardTraderClientMod : IClientMod
             context.Logger.Info($"DivCardTrader: trade state ({status.State}): {status.Message}");
             MarkDirty();
         })));
-        context.Logger.Info("DivCardTrader 0.2.72 initialized (Waypoint text setting for the single fallback stash keyword; 820x660).");
+        context.Logger.Info("DivCardTrader 0.2.74 initialized (Waypoint text setting for the single fallback stash keyword; 820x660).");
     }
 
     public void Unload()
