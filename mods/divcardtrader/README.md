@@ -28,6 +28,6 @@ To list the public repository in Waypoint's community catalogue, add the GitHub 
 - `mod.json`, `settings.json`: mod manifest and Waypoint settings.
 - `.github/workflows/release.yml`: build and draft-release automation.
 
-## Version 0.2.72
+## Version 1.0.0
 
-Repository migration of the existing 0.2.71 implementation into the standard single-mod repository layout, with official build tooling, pinned SDK package references and automated release packaging. No intended change to card redemption or routing semantics. Compilation and in-game verification are performed by the GitHub Actions build and local test process; do not treat a source-only commit as a tested release.
+First public release of DivCardTrader with native Lilly Card Trade integration, explicit Start/Stop controls and automated stash reward routing.
