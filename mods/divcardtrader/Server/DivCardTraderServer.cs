@@ -5,8 +5,6 @@ using DivCardTrader.Shared;
 using GameServer.Core;
 using GameServer.Core.Protocol.Instance;
 using GameServer.Modding;
-using LocalExile.Client.Sdk.Extend;
-using LocalExile.Client.ServerBridge;
 
 /// <summary>
 /// Server side of DivCardTrader. It opens Lilly's native Divination Card Trade window,
@@ -33,11 +31,11 @@ public sealed class DivCardTraderServer : IMod, IDisposable
         uint ObjectId,
         SpawnedNpc Npc);
 
-    private LocalExileGatewayHost? _gatewayHost;
-    private IDisposable? _toggleSubscription;
+    private IDisposable? _rulesetSubscription;
     private IDisposable? _closingSubscription;
     private IDisposable? _autoDepositSubscription;
-    private IDisposable? _tradeControlSubscription;
+    private IDisposable? _playerLeavingSubscription;
+    private readonly DivCardTraderNativeBridge _bridge = new();
     private readonly ConcurrentDictionary<uint, byte> _depositBusy = new();
     private readonly ConcurrentDictionary<uint, long> _lastCardScanAt = new();
     private string _fallbackStashTabKeyword = string.Empty;
@@ -57,65 +55,44 @@ public sealed class DivCardTraderServer : IMod, IDisposable
         _fallbackStashTabKeyword = (settings.FallbackStashTabKeyword ?? string.Empty).Trim();
         _rewardRouter = new DivCardRewardRouter(_fallbackStashTabKeyword);
 
-        // Stash access remains inside the existing AreaTick reward-routing workflow.
-        _gatewayHost = LocalExileGatewayHost.Create(mod, builder => builder
-            .WithBridgeOptions(new ClientBridgeOptions
-            {
-                ServerVersion = "LocalExile-3.29.3d",
-                HostRulesetId = IRulesetRegistry.DefaultHostChannelRulesetId,
-                DefaultChannel = DivCardTraderProtocol.ChannelName,
-            })
-            .WithBus(
-                attach: true,
-                onDispatchError: (owner, ex) => mod.Log($"[DivCardTrader] Gateway bridge '{owner}' failed: {ex}"))
-            .OnPlayerLeaving((ctx, reason) =>
-            {
-                if (ctx.Player is Player player && (player.Closed || player.LeavingArea))
-                {
-                    _sessions.TryRemove(ctx.ConnectionId, out _);
-                    _lastSyntheticIds.TryRemove(ctx.ConnectionId, out _);
-                    _turnInAttempts.TryRemove(player.Id, out _);
-                    _lastCardScanAt.TryRemove(player.Id, out _);
-                    _tradeStates.TryRemove(player.Id, out _);
-                    if (player.Closed)
-                    {
-                        _depositPaused.TryRemove(player.Id, out _);
-                    }
-                }
-                return Task.CompletedTask;
-            }));
-
-        _toggleSubscription = _gatewayHost.Bridge.On<DivCardTraderToggleRequest>(
-            DivCardTraderProtocol.ChannelName,
-            async (session, _, cancellationToken) =>
-            {
-                if (!session.HasClientMod(DivCardTraderProtocol.ModId))
-                    return;
-
-                if (_gatewayHost is null || !_gatewayHost.TryGetPlayer(session.ConnectionId, out object? raw)
-                    || raw is not Player player || player.Closed)
-                {
-                    await ReplyAsync(session.ConnectionId, false, "DivCardTrader could not find the active game player.", cancellationToken);
-                    return;
-                }
-
-                await ToggleLillyAsync(player, session.ConnectionId, cancellationToken);
-            });
+        // Use the Gateway's built-in HostRuleset channel directly, following the QOL mod's
+        // NMOD envelope protocol. No LocalExile.Client.ServerBridge runtime assembly is needed.
+        _rulesetSubscription = Client.OnRuleset(id, DivCardTraderNativeBridge.HostRulesetId,
+            (channel, payload) => _bridge.TryHandleRulesetAsync(channel, payload, HandleNativeMessageAsync));
 
         _closingSubscription = GameEvents.NpcDialogueClosing.Add(mod.Manifest.Id, OnNpcDialogueClosingAsync);
         _autoDepositSubscription = GameEvents.AreaTick.Add(mod.Manifest.Id, GameEvents.Always((player, _) => AutoDepositRewardAsync(player)));
+        _playerLeavingSubscription = GameEvents.PlayerLeaving.Add(id, (player, _) =>
+        {
+            string connectionId = Client.For(player).ConnectionId;
+            _sessions.TryRemove(connectionId, out _);
+            _lastSyntheticIds.TryRemove(connectionId, out _);
+            _turnInAttempts.TryRemove(player.Id, out _);
+            _lastCardScanAt.TryRemove(player.Id, out _);
+            _tradeStates.TryRemove(player.Id, out _);
+            _depositBusy.TryRemove(player.Id, out _);
+            if (player.Closed) _depositPaused.TryRemove(player.Id, out _);
+            return Task.CompletedTask;
+        });
 
-        _tradeControlSubscription = _gatewayHost.Bridge.On<DivCardTraderTradeControlRequest>(
-            DivCardTraderProtocol.ChannelName,
-            async (session, request, cancellationToken) =>
-            {
-                if (!session.HasClientMod(DivCardTraderProtocol.ModId) || _gatewayHost is null
-                    || !_gatewayHost.TryGetPlayer(session.ConnectionId, out object? raw) || raw is not Player player)
-                    return;
-                await HandleTradeControlAsync(player, session.ConnectionId, request.Start, cancellationToken);
-            });
+        mod.Log($"DivCardTrader 0.2.75 loaded: reward fallback targets personal stash tabs containing keyword '{(_fallbackStashTabKeyword.Length == 0 ? "(not configured)" : _fallbackStashTabKeyword)}'.");
+    }
 
-        mod.Log($"DivCardTrader 0.2.74 loaded: reward fallback targets personal stash tabs containing keyword '{(_fallbackStashTabKeyword.Length == 0 ? "(not configured)" : _fallbackStashTabKeyword)}'.");
+    private async Task<bool> HandleNativeMessageAsync(IClientChannel channel, string messageType, string payloadJson)
+    {
+        if (channel.Player.Closed) return true;
+        if (string.Equals(messageType, DivCardTraderNativeBridge.ToggleMessageType, StringComparison.OrdinalIgnoreCase))
+        {
+            await ToggleLillyAsync(channel.Player, channel, CancellationToken.None);
+            return true;
+        }
+        if (string.Equals(messageType, DivCardTraderNativeBridge.TradeControlMessageType, StringComparison.OrdinalIgnoreCase))
+        {
+            if (DivCardTraderNativeBridge.TryReadBoolean(payloadJson, "start", out bool start))
+                await HandleTradeControlAsync(channel.Player, channel, start, CancellationToken.None);
+            return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -344,7 +321,7 @@ public sealed class DivCardTraderServer : IMod, IDisposable
         return packet;
     }
 
-    private async Task HandleTradeControlAsync(Player player, string connectionId, bool start, CancellationToken cancellationToken)
+    private async Task HandleTradeControlAsync(Player player, IClientChannel channel, bool start, CancellationToken cancellationToken)
     {
         if (start)
         {
@@ -352,47 +329,43 @@ public sealed class DivCardTraderServer : IMod, IDisposable
                 || player.GuildStashOpen || player.TradeStashOpen
                 || !string.Equals(player.ModuleWindow, DivinationModuleWindow, StringComparison.Ordinal))
             {
-                await SendTradeStateAsync(connectionId, "Stopped", "Open your personal stash and Lilly's Divination Card Trade window before starting.", cancellationToken);
+                await SendTradeStateAsync(channel, "Stopped", "Open your personal stash and Lilly's Divination Card Trade window before starting.", cancellationToken);
                 return;
             }
             _depositPaused.TryRemove(player.Id, out _);
             _tradeStates[player.Id] = "Running";
-            await SendTradeStateAsync(connectionId, "Running", "Started. Automatic redemption of complete Divination Card stacks and reward routing are active. Incomplete stacks remain untouched.", cancellationToken);
+            await SendTradeStateAsync(channel, "Running", "Started. Automatic redemption of complete Divination Card stacks and reward routing are active. Incomplete stacks remain untouched.", cancellationToken);
             return;
         }
 
         if (!_tradeStates.TryGetValue(player.Id, out string? current) || current is "Idle" or "Stopped")
         {
             _tradeStates[player.Id] = "Stopped";
-            await SendTradeStateAsync(connectionId, "Stopped", "Already stopped. No reward routing is active.", cancellationToken);
+            await SendTradeStateAsync(channel, "Stopped", "Already stopped. No reward routing is active.", cancellationToken);
             return;
         }
         _tradeStates[player.Id] = "Stopping";
         if (_depositBusy.ContainsKey(player.Id))
         {
-            await SendTradeStateAsync(connectionId, "Stopping", "Stopping after the current card redemption and reward transfer finish.", cancellationToken);
+            await SendTradeStateAsync(channel, "Stopping", "Stopping after the current card redemption and reward transfer finish.", cancellationToken);
         }
         else
         {
             _tradeStates[player.Id] = "Stopped";
-            await SendTradeStateAsync(connectionId, "Stopped", "Stopped. No further card stacks will be redeemed or rewards routed.", cancellationToken);
+            await SendTradeStateAsync(channel, "Stopped", "Stopped. No further card stacks will be redeemed or rewards routed.", cancellationToken);
         }
     }
 
-    private async Task SendTradeStateAsync(string connectionId, string state, string message, CancellationToken cancellationToken)
+    private async Task SendTradeStateAsync(IClientChannel channel, string state, string message, CancellationToken cancellationToken)
     {
-        if (_gatewayHost is null || _disposed) return;
-        await _gatewayHost.Bridge.TrySendAsync(connectionId, DivCardTraderProtocol.ChannelName,
-            new DivCardTraderTradeControlStatus(state, message), cancellationToken: cancellationToken);
+        if (_disposed) return;
+        await _bridge.SendAsync(channel, DivCardTraderNativeBridge.TradeControlStatusMessageType,
+            new DivCardTraderTradeControlStatus(state, message), "DivCardTrader trade state", cancellationToken);
     }
 
     private async Task NotifyTradeStateAsync(Player player, string state, string message)
     {
-        try
-        {
-            string connectionId = $"{player.Connection.Remote}#{player.Id}";
-            await SendTradeStateAsync(connectionId, state, message, CancellationToken.None);
-        }
+        try { await SendTradeStateAsync(Client.For(player), state, message, CancellationToken.None); }
         catch { }
     }
 
@@ -400,21 +373,20 @@ public sealed class DivCardTraderServer : IMod, IDisposable
     {
         try
         {
-            string connectionId = $"{player.Connection.Remote}#{player.Id}";
-            if (_gatewayHost is not null)
-                await _gatewayHost.Bridge.TrySendAsync(connectionId, DivCardTraderProtocol.ChannelName,
-                    new DivCardTraderStatus(true, message));
+            await _bridge.SendAsync(Client.For(player), DivCardTraderNativeBridge.StatusMessageType,
+                new DivCardTraderStatus(true, message), "DivCardTrader status");
         }
         catch { }
     }
 
-    private async Task ToggleLillyAsync(Player player, string connectionId, CancellationToken cancellationToken)
+    private async Task ToggleLillyAsync(Player player, IClientChannel channel, CancellationToken cancellationToken)
     {
+        string connectionId = channel.ConnectionId;
         if (_sessions.TryGetValue(connectionId, out SyntheticDialogue? active)
             && IsCurrentDialogue(active))
         {
             await CloseLillyAsync(active, cancellationToken);
-            await ReplyAsync(connectionId, false, "Lilly's Card Trade window closed.", cancellationToken);
+            await ReplyAsync(channel, false, "Lilly's Card Trade window closed.", cancellationToken);
             return;
         }
 
@@ -423,14 +395,14 @@ public sealed class DivCardTraderServer : IMod, IDisposable
 
         if (!CanOpen(player, out string refusal))
         {
-            await ReplyAsync(connectionId, false, refusal, cancellationToken);
+            await ReplyAsync(channel, false, refusal, cancellationToken);
             return;
         }
 
         NpcCatalog.Npc? lilly = Game.Npcs.Find(LillyNpcId);
         if (lilly is null)
         {
-            await ReplyAsync(connectionId, false, "LocalExile could not resolve Lilly Roth in its NPC catalog.", cancellationToken);
+            await ReplyAsync(channel, false, "LocalExile could not resolve Lilly Roth in its NPC catalog.", cancellationToken);
             return;
         }
 
@@ -438,7 +410,7 @@ public sealed class DivCardTraderServer : IMod, IDisposable
             .FirstOrDefault(t => string.Equals(t.Category, "TradeDivinationCards", StringComparison.Ordinal));
         if (tradeTalk is null)
         {
-            await ReplyAsync(connectionId, false, "Lilly's TradeDivinationCards dialogue option was not found in the NPC catalog.", cancellationToken);
+            await ReplyAsync(channel, false, "Lilly's TradeDivinationCards dialogue option was not found in the NPC catalog.", cancellationToken);
             return;
         }
 
@@ -465,7 +437,7 @@ public sealed class DivCardTraderServer : IMod, IDisposable
 
         if (synthetic is null)
         {
-            await ReplyAsync(connectionId, false, refusal, cancellationToken);
+            await ReplyAsync(channel, false, refusal, cancellationToken);
             return;
         }
 
@@ -494,12 +466,12 @@ public sealed class DivCardTraderServer : IMod, IDisposable
 
             if (handled && opened)
             {
-                await ReplyAsync(connectionId, true, "Lilly's native Card Trade window is open. No cards were moved.", cancellationToken);
+                await ReplyAsync(channel, true, "Lilly's native Card Trade window is open. No cards were moved.", cancellationToken);
                 return;
             }
 
             await RollBackSyntheticDialogueAsync(synthetic);
-            await ReplyAsync(connectionId, false, "LocalExile did not open Lilly's native Card Trade window. Check the Gateway log for the DivinationFeature handler.", cancellationToken);
+            await ReplyAsync(channel, false, "LocalExile did not open Lilly's native Card Trade window. Check the Gateway log for the DivinationFeature handler.", cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -509,7 +481,7 @@ public sealed class DivCardTraderServer : IMod, IDisposable
         catch (Exception ex)
         {
             await RollBackSyntheticDialogueAsync(synthetic);
-            await ReplyAsync(connectionId, false, $"Lilly Card Trade failed: {ex.GetType().Name}: {ex.Message}", cancellationToken);
+            await ReplyAsync(channel, false, $"Lilly Card Trade failed: {ex.GetType().Name}: {ex.Message}", cancellationToken);
         }
     }
 
@@ -630,7 +602,8 @@ public sealed class DivCardTraderServer : IMod, IDisposable
 
     private async Task OnNpcDialogueClosingAsync(Player player)
     {
-        string connectionId = $"{player.Connection.Remote}#{player.Id}";
+        IClientChannel channel = Client.For(player);
+        string connectionId = channel.ConnectionId;
         if (!_sessions.TryGetValue(connectionId, out SyntheticDialogue? dialogue)) return;
         if (dialogue.Player != player || !IsCurrentDialogue(dialogue)) return;
 
@@ -638,14 +611,9 @@ public sealed class DivCardTraderServer : IMod, IDisposable
         _tradeStates[player.Id] = "Stopped";
         try
         {
-            if (_gatewayHost is not null)
-            {
-                await _gatewayHost.Bridge.TrySendAsync(
-                    connectionId,
-                    DivCardTraderProtocol.ChannelName,
-                    new DivCardTraderStatus(false, "Lilly's Card Trade window closed."));
-                await SendTradeStateAsync(connectionId, "Stopped", "Lilly's window closed. Reward routing stopped.", CancellationToken.None);
-            }
+            await _bridge.SendAsync(channel, DivCardTraderNativeBridge.StatusMessageType,
+                new DivCardTraderStatus(false, "Lilly's Card Trade window closed."), "DivCardTrader Lilly window closed");
+            await SendTradeStateAsync(channel, "Stopped", "Lilly's window closed. Reward routing stopped.", CancellationToken.None);
         }
         catch
         {
@@ -653,16 +621,13 @@ public sealed class DivCardTraderServer : IMod, IDisposable
         }
     }
 
-    private async Task ReplyAsync(string connectionId, bool isOpen, string message, CancellationToken cancellationToken)
+    private async Task ReplyAsync(IClientChannel channel, bool isOpen, string message, CancellationToken cancellationToken)
     {
-        if (_gatewayHost is null || _disposed) return;
+        if (_disposed) return;
         try
         {
-            await _gatewayHost.Bridge.TrySendAsync(
-                connectionId,
-                DivCardTraderProtocol.ChannelName,
-                new DivCardTraderStatus(isOpen, message),
-                cancellationToken: cancellationToken);
+            await _bridge.SendAsync(channel, DivCardTraderNativeBridge.StatusMessageType,
+                new DivCardTraderStatus(isOpen, message), "DivCardTrader Lilly status", cancellationToken);
         }
         catch
         {
@@ -674,22 +639,21 @@ public sealed class DivCardTraderServer : IMod, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _toggleSubscription?.Dispose();
-        _toggleSubscription = null;
+        _rulesetSubscription?.Dispose();
+        _rulesetSubscription = null;
+        _playerLeavingSubscription?.Dispose();
+        _playerLeavingSubscription = null;
         _closingSubscription?.Dispose();
         _closingSubscription = null;
         _autoDepositSubscription?.Dispose();
         _autoDepositSubscription = null;
-        _tradeControlSubscription?.Dispose();
-        _tradeControlSubscription = null;
         _depositPaused.Clear();
         _depositBusy.Clear();
         _turnInAttempts.Clear();
         _lastCardScanAt.Clear();
         _sessions.Clear();
         _lastSyntheticIds.Clear();
-        _gatewayHost?.Dispose();
-        _gatewayHost = null;
+        _bridge.Clear();
         _rewardRouter = null;
     }
 }

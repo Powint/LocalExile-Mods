@@ -74,14 +74,14 @@ public sealed class DivCardTraderClientMod : IClientMod
             if (_statusLabel is not null) _statusLabel.Text = status.Message;
             context.Logger.Info($"DivCardTrader: server status (open={status.IsOpen}): {status.Message}");
             MarkDirty();
-        })));
+        }), "Status"));
         context.TrackDisposable(context.Net.On<DivCardTraderTradeControlStatus>(status => DispatchOnGameThread(() =>
         {
             if (_statusLabel is not null) _statusLabel.Text = status.Message;
             context.Logger.Info($"DivCardTrader: trade state ({status.State}): {status.Message}");
             MarkDirty();
-        })));
-        context.Logger.Info("DivCardTrader 0.2.74 initialized (Waypoint text setting for the single fallback stash keyword; 820x660).");
+        }), "TradeControlStatus"));
+        context.Logger.Info("DivCardTrader 0.2.75 initialized (native HostRuleset bridge; no ServerBridge runtime dependency).");
     }
 
     public void Unload()
@@ -163,7 +163,7 @@ public sealed class DivCardTraderClientMod : IClientMod
         // StackLayout-based tree was not needed for this fixed-size panel and made
         // native creation harder to isolate from other HUD overlays.
         var sb = new StringBuilder(8192);
-        sb.Append("// DivCardTrader 0.2.72 panel\r\n<DEFINITIONS>\r\nbegin Frame\r\n");
+        sb.Append("// DivCardTrader 0.2.75 panel\r\n<DEFINITIONS>\r\nbegin Frame\r\n");
         sb.Append("\tid = dct30_panel_p__SEQ__;\r\n\tsize = 820, 660;\r\n\tlocation = 0, 0;\r\n");
         sb.Append("\tvisible = true;\r\n\tmouse_enabled = true;\r\n\tpropagate_properties = false;\r\n");
         sb.Append("\tbackground_colour = argb( 244, 12, 13, 18 );\r\n\tpixel_border_colour = rgb( 152, 114, 68 );\r\n");
@@ -404,14 +404,14 @@ public sealed class DivCardTraderClientMod : IClientMod
             return;
         }
         if (_statusLabel is not null) _statusLabel.Text = "Starting automatic card redemption and reward routing...";
-        ctx.Net.Send(new DivCardTraderTradeControlRequest(true));
+        ctx.Net.Send(new DivCardTraderTradeControlRequest(true), "TradeControl");
     }
 
     private void StopTrade()
     {
         if (_unloading || _ctx is not { } ctx) return;
         if (_statusLabel is not null) _statusLabel.Text = "Stopping after the current redemption and reward transfer...";
-        ctx.Net.Send(new DivCardTraderTradeControlRequest(false));
+        ctx.Net.Send(new DivCardTraderTradeControlRequest(false), "TradeControl");
     }
 
     private void RequestLillyCardTrade()
@@ -434,7 +434,7 @@ public sealed class DivCardTraderClientMod : IClientMod
         ctx.Logger.Info("DivCardTrader: sending native Lilly Card Trade request to Gateway; preserving the open Divination Stash context.");
         try
         {
-            ctx.Net.Send(new DivCardTraderToggleRequest());
+            ctx.Net.Send(new DivCardTraderToggleRequest(), "Toggle");
         }
         catch (Exception ex)
         {

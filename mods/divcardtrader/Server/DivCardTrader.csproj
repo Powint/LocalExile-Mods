@@ -1,14 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The official LocalExile-Mods build supplies mods/Directory.Build.props,
-       which wires GameServer.Modding, Gateway, Core and the Game module. -->
-  <PropertyGroup>
-    <!-- Ensure LECE PackageReference runtime assemblies are copied beside the Gateway mod. -->
-    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-  </PropertyGroup>
-  <ItemGroup>
-    <!-- Gateway runs separately from the client's nativemods-host. Keep LECE server assemblies
-         as runtime dependencies so build-release.ps1 packages them beside divcardtrader.dll. -->
-    <PackageReference Include="LocalExile.Client.Sdk" Version="1.9.0" />
-    <PackageReference Include="LocalExile.Client.ServerBridge" Version="1.9.0" />
-  </ItemGroup>
+  <!-- All inbound/outbound HostRuleset APIs (Client.OnRuleset / IClientChannel) are part of
+       LocalExile's Gateway references supplied by mods/Directory.Build.props.
+       This server half deliberately has no LECE ServerBridge or Client SDK runtime package dependency. -->
 </Project>

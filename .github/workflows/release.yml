@@ -45,7 +45,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Download LECE 1.9.0 build packages
+      - name: Download LECE 1.9.0 client SDK package
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,10 +53,7 @@ jobs:
           mkdir -p client-sdk
           gh release download 1.9.0 --repo LocalExile/LocalExile-ClientExtender \
             --pattern 'LocalExile.Client.Sdk.1.9.0.nupkg' --dir client-sdk
-          gh release download 1.9.0 --repo LocalExile/LocalExile-ClientExtender \
-            --pattern 'LocalExile.Client.ServerBridge.1.9.0.nupkg' --dir client-sdk
           echo 'ead68d6af8c4202f13c9d33bd47f4fcc510fea2774c8118543d386f404a27cf3  client-sdk/LocalExile.Client.Sdk.1.9.0.nupkg' | sha256sum -c
-          echo 'a04eeea82b7068d0f6b4cd010ac87d826bc0772f9f8b205815773b2597412c95  client-sdk/LocalExile.Client.ServerBridge.1.9.0.nupkg' | sha256sum -c
 
       - name: Stage DivCardTrader in the official build tree
         shell: bash
@@ -113,8 +110,6 @@ jobs:
             $required = @(
               "divcardtrader.dll",
               "divcardtrader.Client.dll",
-              "LocalExile.Client.ServerBridge.dll",
-              "LocalExile.Client.Sdk.dll",
               "mod.json",
               "settings.json"
             )
@@ -122,6 +117,9 @@ jobs:
               if ($entries -notcontains $entry) {
                 throw "Release package is missing required file '$entry'. Contents: $($entries -join ', ')"
               }
+            }
+            if ($entries -contains "LocalExile.Client.ServerBridge.dll") {
+              throw "Release package must not ship LocalExile.Client.ServerBridge.dll; DCT uses the native Gateway HostRuleset API."
             }
           }
           finally {
