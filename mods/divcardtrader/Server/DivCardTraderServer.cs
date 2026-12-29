@@ -57,7 +57,7 @@ public sealed class DivCardTraderServer : IMod, IDisposable
 
         // Use the Gateway's built-in HostRuleset channel directly, following the QOL mod's
         // NMOD envelope protocol. No LocalExile.Client.ServerBridge runtime assembly is needed.
-        _rulesetSubscription = Client.OnRuleset(id, DivCardTraderNativeBridge.HostRulesetId,
+        _rulesetSubscription = Client.OnRuleset(mod.Manifest.Id, DivCardTraderNativeBridge.HostRulesetId,
             (channel, payload) => _bridge.TryHandleRulesetAsync(channel, payload, HandleNativeMessageAsync));
 
         _closingSubscription = GameEvents.NpcDialogueClosing.Add(mod.Manifest.Id, OnNpcDialogueClosingAsync);
