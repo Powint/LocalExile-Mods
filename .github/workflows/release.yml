@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: Build and publish the version currently in mods/divcardtrader/mod.json
+        description: Build and publish the version currently in mods/trade/mod.json
         required: true
         type: boolean
         default: false
@@ -58,9 +58,9 @@ jobs:
       - name: Stage DivCardTrader in the official build tree
         shell: bash
         run: |
-          mkdir -p LocalExile-Mods/mods/divcardtrader
+          mkdir -p LocalExile-Mods/mods/trade
           rsync -a --exclude='.git/' --exclude='bin/' --exclude='obj/' \
-            PowintMods/mods/divcardtrader/ LocalExile-Mods/mods/divcardtrader/
+            PowintMods/mods/trade/ LocalExile-Mods/mods/trade/
           cat > LocalExile-Mods/NuGet.Config <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <configuration>
@@ -78,7 +78,7 @@ jobs:
         env:
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
-          $manifestPath = "PowintMods/mods/divcardtrader/mod.json"
+          $manifestPath = "PowintMods/mods/trade/mod.json"
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
           "version=$($manifest.version)" >> $env:GITHUB_OUTPUT
           $tag = $null
@@ -97,7 +97,7 @@ jobs:
       - name: Validate release package contents
         shell: pwsh
         run: |
-          $manifest = Get-Content "PowintMods/mods/divcardtrader/mod.json" -Raw | ConvertFrom-Json
+          $manifest = Get-Content "PowintMods/mods/trade/mod.json" -Raw | ConvertFrom-Json
           $archivePath = "out/divcardtrader-$($manifest.version).zip"
           if (-not (Test-Path -LiteralPath $archivePath)) {
             throw "Release package not found: $archivePath"
@@ -146,7 +146,7 @@ jobs:
         run: |
           tag="$REF_NAME"
           if [[ "$REF_TYPE" != "tag" ]]; then
-            version="$(jq -r '.version' PowintMods/mods/divcardtrader/mod.json)"
+            version="$(jq -r '.version' PowintMods/mods/trade/mod.json)"
             tag="divcardtrader-v$version"
           fi
           version="${tag##*-v}"
